@@ -1,0 +1,7 @@
+# Orchestrator Configuration
+orchestrator:
+  name: "orchestrator-poc"
+  version: "1.0-SNAPSHOT"
+
+
+
