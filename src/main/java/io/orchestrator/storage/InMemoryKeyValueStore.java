@@ -1,7 +1,7 @@
 package io.orchestrator.storage;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import io.orchestrator.config.JSONConfig;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -18,12 +18,10 @@ public class InMemoryKeyValueStore implements KeyValueStore {
     private static final Logger log = LoggerFactory.getLogger(InMemoryKeyValueStore.class);
 
     private final Map<String, String> store = new ConcurrentHashMap<>();
-    private final ObjectMapper objectMapper = new ObjectMapper();
+    private final ObjectMapper objectMapper;
 
     public InMemoryKeyValueStore() {
-        objectMapper.registerModule(new JavaTimeModule());
-        // Optional: Disable writing dates as timestamps if you prefer ISO-8601 strings
-        objectMapper.disable(com.fasterxml.jackson.databind.SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+        this.objectMapper = JSONConfig.objectMapper();
     }
 
     @Override

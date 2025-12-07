@@ -2,6 +2,8 @@ package io.orchestrator.event;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.nats.client.*;
+import io.nats.client.api.PublishAck;
+import io.orchestrator.config.JSONConfig;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -22,7 +24,7 @@ public class NatsEventBus implements EventBus {
 
     public NatsEventBus(Connection connection) throws IOException, JetStreamApiException {
         this.jetStream = connection.jetStream();
-        this.objectMapper = new ObjectMapper();
+        this.objectMapper = JSONConfig.objectMapper();
     }
 
     @Override
@@ -31,7 +33,7 @@ public class NatsEventBus implements EventBus {
             String subject = event.getSubject();
             String payload = serializeEvent(event);
 
-            CompletableFuture<io.nats.client.api.PublishAck> future =
+            CompletableFuture<PublishAck> future =
                 jetStream.publishAsync(subject, payload.getBytes(StandardCharsets.UTF_8));
 
             future.whenComplete((ack, throwable) -> {
