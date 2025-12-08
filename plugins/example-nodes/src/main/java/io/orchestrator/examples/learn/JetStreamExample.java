@@ -11,7 +11,7 @@ import java.time.Duration;
 
 public class JetStreamExample {
 
-    public static void main(String[] args) {
+    static void main(String[] args) {
         try(Connection nc = Nats.connect("nats://localhost:4222")){
             JetStreamManagement jsm = nc.jetStreamManagement();
 

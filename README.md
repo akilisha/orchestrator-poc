@@ -60,56 +60,57 @@ When running, the orchestrator exposes a REST API on port 8080 (configurable):
 ### Example: Creating a Node
 
 ```java
-package io.orchestrator.examples.nodes;
+package io.orchestrator.examples.ci.nodes;
 
 import io.orchestrator.node.*;
 import io.orchestrator.event.Event;
+
 import java.util.List;
 
 public class MyNode implements Node {
-    
+
     @Override
     public String getType() {
         return "my-node";
     }
-    
+
     @Override
     public List<String> getSubscriptions() {
         return List.of("my.event");
     }
-    
+
     @Override
     public void initialize(NodeContext context) throws NodeInitializationException {
         // Initialize your node
     }
-    
+
     @Override
     public void run() {
         // Subscribe to events and process tasks
         context.getEventBus().subscribe("my.event", this::handleEvent);
     }
-    
+
     private void handleEvent(Event event) {
         // Process event and claim associated task
         String taskId = event.getPayloadString("task_id");
         Optional<Task> task = context.claimTask(taskId);
-        
+
         if (task.isPresent()) {
             // Execute task
             // ...
         }
     }
-    
+
     @Override
     public void shutdown() {
         // Handle shutdown
     }
-    
+
     @Override
     public void close() {
         // Cleanup resources
     }
-    
+
     @Override
     public NodeStatus getStatus() {
         return NodeStatus.IDLE;
@@ -126,7 +127,7 @@ Nodes are discovered via Java ServiceLoader. Create a file:
 With the content:
 
 ```
-io.orchestrator.examples.nodes.MyNode
+io.orchestrator.examples.ci.nodes.MyNode
 ```
 
 Place your node JAR in the `plugins/` directory.

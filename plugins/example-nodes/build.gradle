@@ -1,14 +1,15 @@
 plugins {
     id 'java-library'
+    id 'application'
 }
 
-group = 'io.orchestrator'
-version = '1.0-SNAPSHOT'
-
-repositories {
-    mavenCentral()
-}
+description = 'Example node implementations'
 
 dependencies {
-    implementation 'io.nats:jnats:2.17.0'
+    // Depend on core module
+    implementation project(':core')
+}
+
+application {
+    mainClass = 'io.orchestrator.examples.cd.CDWorkflowDemo'
 }

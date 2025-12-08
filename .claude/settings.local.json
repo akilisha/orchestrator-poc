@@ -1,7 +1,10 @@
 {
   "permissions": {
     "allow": [
-      "Bash(./gradlew test:*)"
+      "Bash(./gradlew test:*)",
+      "Bash(find:*)",
+      "Bash(./gradlew clean build:*)",
+      "Bash(./gradlew:*)"
     ],
     "deny": [],
     "ask": []

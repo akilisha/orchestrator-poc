@@ -300,7 +300,7 @@ public interface NodeContext {
 This is a complete, production-ready implementation of a build node that compiles Java projects:
 
 ```java
-package io.orchestrator.examples.nodes;
+package io.orchestrator.examples.ci.nodes;
 
 import io.orchestrator.node.*;
 import io.orchestrator.event.Event;
@@ -319,7 +319,7 @@ import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * BuildNode executes Maven builds in response to git.pushed events.
- * 
+ *
  * <p>Features:</p>
  * <ul>
  *   <li>Clones git repository from artifact metadata</li>
@@ -330,79 +330,79 @@ import java.util.concurrent.atomic.AtomicLong;
  * </ul>
  */
 public class BuildNode implements Node {
-    
+
     private static final Logger log = LoggerFactory.getLogger(BuildNode.class);
-    
+
     private NodeContext context;
     private volatile boolean running;
     private volatile NodeStatus status = NodeStatus.INITIALIZING;
-    
+
     // Statistics
     private final AtomicInteger totalBuilds = new AtomicInteger(0);
     private final AtomicInteger successfulBuilds = new AtomicInteger(0);
     private final AtomicInteger failedBuilds = new AtomicInteger(0);
     private final AtomicLong totalBuildTimeMs = new AtomicLong(0);
     private Instant lastBuildTime = null;
-    
+
     @Override
     public String getType() {
         return "build";
     }
-    
+
     @Override
     public List<String> getSubscriptions() {
         return List.of("git.pushed");
     }
-    
+
     @Override
     public void initialize(NodeContext context) throws NodeInitializationException {
         this.context = context;
         this.running = true;
         this.status = NodeStatus.IDLE;
-        
+
         log.info("BuildNode {} initialized", context.getNodeId());
-        
+
         // Validate configuration
         validateConfig();
-        
+
         // Initialize working directory
         initializeWorkspace();
     }
-    
+
     @Override
     public void run() {
         log.info("BuildNode {} starting event loop", context.getNodeId());
-        
+
         try {
             // Subscribe to git.pushed events
             var subscription = context.getEventBus()
-                .subscribe("git.pushed", this::handleEvent);
-            
+                    .subscribe("git.pushed", this::handleEvent);
+
             // Main event loop
             while (running) {
                 try {
                     // Update heartbeat every 10 seconds
                     context.heartbeat();
-                    
+
                     // Check for shutdown signal
                     if (context.isShutdownRequested()) {
                         log.info("Shutdown requested for {}", context.getNodeId());
                         break;
                     }
-                    
+
                     // Sleep briefly to avoid tight loop
                     Thread.sleep(Duration.ofSeconds(1));
-                    
+
                 } catch (InterruptedException e) {
                     log.info("BuildNode {} interrupted", context.getNodeId());
                     Thread.currentThread().interrupt();
                     break;
                 }
             }
-            
+
             // Unsubscribe
             subscription.unsubscribe();
-            
+
         } catch (Exception e) {
             log.error("Error in BuildNode event loop", e);
         } finally {
@@ -410,59 +410,59 @@ public class BuildNode implements Node {
             log.info("BuildNode {} exiting", context.getNodeId());
         }
     }
-    
+
     /**
      * Handle incoming git.pushed event.
      * Attempts to claim associated task and execute build.
      */
     private void handleEvent(Event event) {
         log.debug("BuildNode {} received event {}", context.getNodeId(), event.getId());
-        
+
         // Extract task ID from event
         String taskId = event.getPayload().getString("task_id");
-        
+
         // Attempt to claim task atomically
         Optional<Task> taskOpt = context.claimTask(taskId);
-        
+
         if (taskOpt.isEmpty()) {
             // Another node claimed it, acknowledge and continue
             log.debug("Task {} already claimed", taskId);
             event.ack();
             return;
         }
-        
+
         Task task = taskOpt.get();
         log.info("BuildNode {} claimed task {}", context.getNodeId(), taskId);
-        
+
         // Update status to BUSY
         status = NodeStatus.BUSY;
         lastBuildTime = Instant.now();
         totalBuilds.incrementAndGet();
-        
+
         try {
             // Execute build with retry logic
             TaskResult result = executeWithRetry(task);
-            
+
             // Update task status
-            TaskStatus finalStatus = result.isSuccess() ? 
-                TaskStatus.COMPLETED : TaskStatus.FAILED;
+            TaskStatus finalStatus = result.isSuccess() ?
+                    TaskStatus.COMPLETED : TaskStatus.FAILED;
             context.updateTaskStatus(taskId, finalStatus, result);
-            
+
             // Publish completion event
-            String eventSubject = result.isSuccess() ? 
-                "build.completed" : "build.failed";
-            
+            String eventSubject = result.isSuccess() ?
+                    "build.completed" : "build.failed";
+
             Event completionEvent = Event.builder()
-                .subject(eventSubject)
-                .putPayload("task_id", taskId)
-                .putPayload("workflow_id", task.getWorkflowId())
-                .putPayload("artifacts", result.getArtifacts())
-                .putPayload("duration_ms", result.getDurationMs())
-                .putPayload("node_id", context.getNodeId())
-                .build();
-            
+                    .subject(eventSubject)
+                    .putPayload("task_id", taskId)
+                    .putPayload("workflow_id", task.getWorkflowId())
+                    .putPayload("artifacts", result.getArtifacts())
+                    .putPayload("duration_ms", result.getDurationMs())
+                    .putPayload("node_id", context.getNodeId())
+                    .build();
+
             context.getEventBus().publish(completionEvent);
-            
+
             // Update statistics
             if (result.isSuccess()) {
                 successfulBuilds.incrementAndGet();
@@ -470,38 +470,38 @@ public class BuildNode implements Node {
                 failedBuilds.incrementAndGet();
             }
             totalBuildTimeMs.addAndGet(result.getDurationMs());
-            
-            log.info("Task {} {} in {}ms", 
-                taskId, 
-                result.isSuccess() ? "completed" : "failed",
-                result.getDurationMs());
-            
+
+            log.info("Task {} {} in {}ms",
+                    taskId,
+                    result.isSuccess() ? "completed" : "failed",
+                    result.getDurationMs());
+
         } catch (Exception e) {
             log.error("Error executing task {}", taskId, e);
-            
+
             // Mark task as failed
             TaskResult failureResult = TaskResult.failure(e.getMessage());
             context.updateTaskStatus(taskId, TaskStatus.FAILED, failureResult);
-            
+
             // Publish failure event
             Event failureEvent = Event.builder()
-                .subject("build.failed")
-                .putPayload("task_id", taskId)
-                .putPayload("error_message", e.getMessage())
-                .build();
+                    .subject("build.failed")
+                    .putPayload("task_id", taskId)
+                    .putPayload("error_message", e.getMessage())
+                    .build();
             context.getEventBus().publish(failureEvent);
-            
+
             failedBuilds.incrementAndGet();
-            
+
         } finally {
             // Acknowledge event
             event.ack();
-            
+
             // Back to idle
             status = NodeStatus.IDLE;
         }
     }
-    
+
     /**
      * Execute build task with retry logic.
      */
@@ -509,22 +509,22 @@ public class BuildNode implements Node {
         var retryPolicy = context.getConfig().getRetryPolicy();
         int maxAttempts = retryPolicy.maxAttempts();
         long delayMs = retryPolicy.initialDelayMs();
-        
+
         Exception lastException = null;
-        
+
         for (int attempt = 1; attempt <= maxAttempts; attempt++) {
             try {
-                log.info("Build attempt {}/{} for task {}", 
-                    attempt, maxAttempts, task.getId());
-                
+                log.info("Build attempt {}/{} for task {}",
+                        attempt, maxAttempts, task.getId());
+
                 // Execute actual build
                 return executeBuild(task);
-                
+
             } catch (Exception e) {
                 lastException = e;
-                log.warn("Build attempt {}/{} failed: {}", 
-                    attempt, maxAttempts, e.getMessage());
-                
+                log.warn("Build attempt {}/{} failed: {}",
+                        attempt, maxAttempts, e.getMessage());
+
                 if (attempt < maxAttempts) {
                     // Apply exponential backoff
                     Thread.sleep(delayMs);
@@ -533,164 +533,164 @@ public class BuildNode implements Node {
                 }
             }
         }
-        
+
         // All retries exhausted
-        throw new BuildException("Build failed after " + maxAttempts + 
-            " attempts", lastException);
+        throw new BuildException("Build failed after " + maxAttempts +
+                " attempts", lastException);
     }
-    
+
     /**
      * Execute the actual build process.
      */
     private TaskResult executeBuild(Task task) throws Exception {
         Instant start = Instant.now();
-        
+
         try {
             // 1. Get source artifact (git repository URL)
             String sourceArtifactId = task.getInputArtifacts().get(0);
             Artifact sourceArtifact = context.getArtifact(sourceArtifactId)
-                .orElseThrow(() -> new BuildException(
-                    "Source artifact not found: " + sourceArtifactId));
-            
+                    .orElseThrow(() -> new BuildException(
+                            "Source artifact not found: " + sourceArtifactId));
+
             String gitUrl = sourceArtifact.getLocation();
             String commitSha = sourceArtifact.getMetadata("commit_sha");
-            
+
             log.info("Building {} at commit {}", gitUrl, commitSha);
-            
+
             // 2. Clone repository to workspace
             Path workspace = getWorkspace(task.getId());
             cloneRepository(gitUrl, commitSha, workspace);
-            
+
             // 3. Run Maven build
             MavenBuildResult mavenResult = runMavenBuild(workspace);
-            
+
             if (!mavenResult.isSuccess()) {
-                throw new BuildException("Maven build failed: " + 
-                    mavenResult.getErrorOutput());
+                throw new BuildException("Maven build failed: " +
+                        mavenResult.getErrorOutput());
             }
-            
+
             // 4. Upload build artifact
             Path jarFile = mavenResult.getJarFile();
             String artifactUrl = uploadToMavenRepository(jarFile, task);
-            
+
             log.info("Build artifact uploaded to {}", artifactUrl);
-            
+
             // 5. Store artifact metadata
             Artifact buildArtifact = Artifact.builder()
-                .id(generateArtifactId(task))
-                .taskId(task.getId())
-                .type("maven-jar")
-                .location(artifactUrl)
-                .putMetadata("size_bytes", Files.size(jarFile))
-                .putMetadata("sha256", computeSha256(jarFile))
-                .build();
-            
+                    .id(generateArtifactId(task))
+                    .taskId(task.getId())
+                    .type("maven-jar")
+                    .location(artifactUrl)
+                    .putMetadata("size_bytes", Files.size(jarFile))
+                    .putMetadata("sha256", computeSha256(jarFile))
+                    .build();
+
             context.putArtifact(buildArtifact);
-            
+
             // 6. Return success result
             long durationMs = Duration.between(start, Instant.now()).toMillis();
-            
+
             return TaskResult.builder()
-                .success(true)
-                .addArtifact(buildArtifact.getId())
-                .durationMs(durationMs)
-                .putMetadata("maven_output", mavenResult.getOutput())
-                .build();
-            
+                    .success(true)
+                    .addArtifact(buildArtifact.getId())
+                    .durationMs(durationMs)
+                    .putMetadata("maven_output", mavenResult.getOutput())
+                    .build();
+
         } catch (Exception e) {
             long durationMs = Duration.between(start, Instant.now()).toMillis();
-            
+
             return TaskResult.builder()
-                .success(false)
-                .errorMessage(e.getMessage())
-                .durationMs(durationMs)
-                .build();
+                    .success(false)
+                    .errorMessage(e.getMessage())
+                    .durationMs(durationMs)
+                    .build();
         } finally {
             // Cleanup workspace
             cleanupWorkspace(task.getId());
         }
     }
-    
+
     @Override
     public void shutdown() {
-        log.info("Shutdown requested for BuildNode {}", 
-            context != null ? context.getNodeId() : "uninitialized");
+        log.info("Shutdown requested for BuildNode {}",
+                context != null ? context.getNodeId() : "uninitialized");
         running = false;
     }
-    
+
     @Override
     public void close() {
-        log.info("Closing BuildNode {}", 
-            context != null ? context.getNodeId() : "uninitialized");
-        
+        log.info("Closing BuildNode {}",
+                context != null ? context.getNodeId() : "uninitialized");
+
         // Cleanup any remaining resources
         cleanupAllWorkspaces();
-        
+
         status = NodeStatus.TERMINATED;
     }
-    
+
     @Override
     public NodeStatus getStatus() {
         return status;
     }
-    
+
     @Override
     public NodeStatistics getStatistics() {
         return NodeStatistics.builder()
-            .totalTasks(totalBuilds.get())
-            .successfulTasks(successfulBuilds.get())
-            .failedTasks(failedBuilds.get())
-            .averageDurationMs(
-                totalBuilds.get() > 0 ? 
-                    totalBuildTimeMs.get() / totalBuilds.get() : 0)
-            .lastExecutionTime(lastBuildTime)
-            .build();
+                .totalTasks(totalBuilds.get())
+                .successfulTasks(successfulBuilds.get())
+                .failedTasks(failedBuilds.get())
+                .averageDurationMs(
+                        totalBuilds.get() > 0 ?
+                                totalBuildTimeMs.get() / totalBuilds.get() : 0)
+                .lastExecutionTime(lastBuildTime)
+                .build();
     }
-    
+
     // Helper methods (implementations omitted for brevity)
-    
+
     private void validateConfig() throws NodeInitializationException {
         // Validate Maven home, Java home, etc.
     }
-    
+
     private void initializeWorkspace() throws NodeInitializationException {
         // Create workspace directory
     }
-    
+
     private Path getWorkspace(String taskId) {
         // Return workspace path for task
         return null;
     }
-    
-    private void cloneRepository(String url, String commit, Path workspace) 
-        throws IOException {
+
+    private void cloneRepository(String url, String commit, Path workspace)
+            throws IOException {
         // Execute git clone command
     }
-    
+
     private MavenBuildResult runMavenBuild(Path workspace) throws IOException {
         // Execute mvn clean package
         return null;
     }
-    
-    private String uploadToMavenRepository(Path jarFile, Task task) 
-        throws IOException {
+
+    private String uploadToMavenRepository(Path jarFile, Task task)
+            throws IOException {
         // Upload JAR to Maven repository
         return null;
     }
-    
+
     private String computeSha256(Path file) throws IOException {
         // Compute SHA-256 hash
         return null;
     }
-    
+
     private String generateArtifactId(Task task) {
         return "build-artifact-" + task.getId();
     }
-    
+
     private void cleanupWorkspace(String taskId) {
         // Delete workspace directory
     }
-    
+
     private void cleanupAllWorkspaces() {
         // Delete all workspace directories
     }

@@ -1,0 +1,30 @@
+plugins {
+    id 'java-library'
+    id 'application'
+}
+
+description = 'Core orchestrator engine'
+
+dependencies {
+    // NATS Client
+    api 'io.nats:jnats:2.17.0'
+
+    // YAML Configuration
+    implementation 'org.yaml:snakeyaml:2.2'
+
+    // JSON Processing
+    api 'com.fasterxml.jackson.core:jackson-databind:2.16.1'
+    implementation 'com.fasterxml.jackson.dataformat:jackson-dataformat-yaml:2.16.1'
+    api 'com.fasterxml.jackson.datatype:jackson-datatype-jsr310:2.16.1'
+
+    // Metrics
+    api 'io.micrometer:micrometer-core:1.12.2'
+    implementation 'io.micrometer:micrometer-registry-prometheus:1.12.2'
+
+    // HTTP Server (for REST API)
+    implementation 'io.javalin:javalin:5.6.1'
+}
+
+application {
+    mainClass = 'io.orchestrator.Main'
+}
