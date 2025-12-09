@@ -1,5 +1,6 @@
 package io.orchestrator.node;
 
+import io.orchestrator.config.NodeConfig;
 import io.orchestrator.event.Event;
 import io.orchestrator.event.EventBus;
 import org.slf4j.Logger;
@@ -233,13 +234,19 @@ public abstract class AbstractNode implements Node {
             taskId, workflowId, event.getSubject());
 
         // Create ephemeral task (not stored in KV)
+        // Use default retry policy if no config provided
+        NodeConfig nodeConfig = context.getConfig();
+        int maxRetries = nodeConfig != null ?
+            nodeConfig.retryPolicy().maxAttempts() :
+            NodeConfig.RetryPolicy.defaultPolicy().maxAttempts();
+
         Task task = Task.builder()
             .id(taskId)
             .workflowId(workflowId)
             .type(getType())
             .status(TaskStatus.RUNNING)  // Directly to RUNNING since we're executing immediately
             .createdAt(Instant.now())
-            .maxRetries(context.getConfig().retryPolicy().maxAttempts())
+            .maxRetries(maxRetries)
             .build();
 
         log.info("{} {} executing task {}", getType(), context.getNodeId(), taskId);
@@ -305,7 +312,12 @@ public abstract class AbstractNode implements Node {
      * Execute task with retry logic.
      */
     protected TaskResult executeWithRetry(Task task) throws Exception {
-        RetryPolicy retryPolicy = new RetryPolicy(context.getConfig().retryPolicy());
+        NodeConfig nodeConfig = context.getConfig();
+        NodeConfig.RetryPolicy policyConfig = nodeConfig != null ?
+            nodeConfig.retryPolicy() :
+            NodeConfig.RetryPolicy.defaultPolicy();
+
+        RetryPolicy retryPolicy = new RetryPolicy(policyConfig);
         int maxAttempts = retryPolicy.getMaxAttempts();
 
         Exception lastException = null;

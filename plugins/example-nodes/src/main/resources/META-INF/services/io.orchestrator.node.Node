@@ -1,0 +1,20 @@
+# CI Nodes
+io.orchestrator.examples.ci.nodes.CompileNode
+io.orchestrator.examples.ci.nodes.UnitTestNode
+io.orchestrator.examples.ci.nodes.BuildJarNode
+io.orchestrator.examples.ci.nodes.ScanJarNode
+io.orchestrator.examples.ci.nodes.SmokeTestNode
+io.orchestrator.examples.ci.nodes.ApprovalNode
+io.orchestrator.examples.ci.nodes.PublishJarNode
+
+# CD Nodes
+io.orchestrator.examples.cd.nodes.ReleaseReaderNode
+io.orchestrator.examples.cd.nodes.ImageBuilderNode
+io.orchestrator.examples.cd.nodes.DeploymentConfigNode
+io.orchestrator.examples.cd.nodes.ImageDeployerNode
+io.orchestrator.examples.cd.nodes.SmokeTestNode
+io.orchestrator.examples.cd.nodes.TrafficSwitchNode
+
+# Observer Nodes
+io.orchestrator.examples.cd.nodes.TracingNode
+io.orchestrator.examples.cd.nodes.MetricsNode

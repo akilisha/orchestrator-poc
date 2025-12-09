@@ -1,0 +1,10 @@
+plugins {
+    id 'java-library'
+}
+
+description = 'CI Pipeline Nodes Plugin'
+
+dependencies {
+    // Depend on core module for Node API
+    implementation project(':core')
+}

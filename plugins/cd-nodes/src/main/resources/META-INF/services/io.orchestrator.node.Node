@@ -1,0 +1,8 @@
+io.orchestrator.plugins.cd.nodes.ReleaseReaderNode
+io.orchestrator.plugins.cd.nodes.ImageBuilderNode
+io.orchestrator.plugins.cd.nodes.DeploymentConfigNode
+io.orchestrator.plugins.cd.nodes.ImageDeployerNode
+io.orchestrator.plugins.cd.nodes.SmokeTestNode
+io.orchestrator.plugins.cd.nodes.TrafficSwitchNode
+io.orchestrator.plugins.cd.nodes.TracingNode
+io.orchestrator.plugins.cd.nodes.MetricsNode

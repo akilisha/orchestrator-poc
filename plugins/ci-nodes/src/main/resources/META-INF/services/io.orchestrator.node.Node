@@ -1,0 +1,7 @@
+io.orchestrator.plugins.ci.nodes.CompileNode
+io.orchestrator.plugins.ci.nodes.UnitTestNode
+io.orchestrator.plugins.ci.nodes.BuildJarNode
+io.orchestrator.plugins.ci.nodes.ScanJarNode
+io.orchestrator.plugins.ci.nodes.SmokeTestNode
+io.orchestrator.plugins.ci.nodes.ApprovalNode
+io.orchestrator.plugins.ci.nodes.PublishJarNode

@@ -1,4 +1,6 @@
 rootProject.name = 'orchestrator-poc'
 
 include 'core'
-include 'plugins:example-nodes'
+include 'example-nodes'
+include 'plugins:ci-nodes'
+include 'plugins:cd-nodes'

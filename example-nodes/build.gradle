@@ -1,0 +1,19 @@
+plugins {
+    id 'java-library'
+    id 'application'
+}
+
+description = 'Example workflows demonstrating plugin usage'
+
+dependencies {
+    // Depend on core module
+    implementation project(':core')
+
+    // Include both plugins on classpath for ServiceLoader discovery
+    runtimeOnly project(':plugins:ci-nodes')
+    runtimeOnly project(':plugins:cd-nodes')
+}
+
+application {
+    mainClass = 'io.orchestrator.examples.PluginDemo'
+}
